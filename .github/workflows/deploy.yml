@@ -1,0 +1,42 @@
+name: Deploy Linktopus Publisher
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:  # lets you manually trigger a deploy from the Actions tab
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Deploy to EC2
+        uses: appleboy/ssh-action@v1.0.0
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USERNAME }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          script: |
+            set -e
+
+            cd /home/ubuntu/linktopus-post-publisher
+
+            echo "Pulling latest code..."
+            git pull origin main
+
+            echo "Writing .env file..."
+            echo "API_EMAIL=${{ secrets.API_EMAIL }}" > .env
+            echo "API_PASSWORD=${{ secrets.API_PASSWORD }}" >> .env
+
+            echo "Rebuilding and restarting container..."
+            docker compose down
+            docker compose up -d --build
+
+            echo "Cleaning up old images..."
+            docker image prune -f
+
+            echo "Deploy complete. Current status:"
+            docker ps --filter "name=linktopus_publisher"

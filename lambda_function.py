@@ -1,16 +1,17 @@
-# lambda_function.py
+# daily_post_publisher.py
 
 import requests
 import logging
 import json
 import os
-import boto3
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-logging.basicConfig(level=logging.INFO)
-logger = logging.getLogger()
-logger.setLevel(logging.INFO)
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(message)s"
+)
+logger = logging.getLogger(__name__)
 
 BASE_URL = "http://3.110.136.237:8000"
 LOGIN_URL = f"{BASE_URL}/auth/login"
@@ -19,30 +20,22 @@ GET_POSTS_URL = f"{BASE_URL}/share-post/posts"
 PUBLISH_URL = f"{BASE_URL}/share-post/publish"
 DELETE_HISTORY_URL = f"{BASE_URL}/share-post/posts/history"
 
-SSM_PARAM_NAME = "/linktopus/publisher/tokens"
+TOKEN_FILE = "/app/.token_cache.json"
 
 EMAIL = os.environ.get("API_EMAIL")
 PASSWORD = os.environ.get("API_PASSWORD")
 
-ssm = boto3.client("ssm", region_name="ap-south-1")
-
 
 def save_tokens(access_token: str, refresh_token: str):
-    value = json.dumps({"access_token": access_token, "refresh_token": refresh_token})
-    ssm.put_parameter(
-        Name=SSM_PARAM_NAME,
-        Value=value,
-        Type="SecureString",
-        Overwrite=True
-    )
+    with open(TOKEN_FILE, "w") as f:
+        json.dump({"access_token": access_token, "refresh_token": refresh_token}, f)
 
 
 def load_tokens():
-    try:
-        resp = ssm.get_parameter(Name=SSM_PARAM_NAME, WithDecryption=True)
-        return json.loads(resp["Parameter"]["Value"])
-    except ssm.exceptions.ParameterNotFound:
+    if not os.path.exists(TOKEN_FILE):
         return None
+    with open(TOKEN_FILE, "r") as f:
+        return json.load(f)
 
 
 def login() -> dict:
@@ -125,7 +118,7 @@ def delete_old_posts_history(token: str):
     return resp.json() if resp.text else {"status": "deleted"}
 
 
-def lambda_handler(event, context):
+def run():
     token = get_valid_token()
 
     today = get_today_uk_date()
@@ -139,33 +132,20 @@ def lambda_handler(event, context):
 
     logger.info(f"Found {len(due_posts)} due post(s) for today")
 
-    publish_results = []
     for post in due_posts:
         post_id = post.get("post_id")
         try:
             result = publish_post(post, token)
             logger.info(f"Published post_id={post_id} -> {result}")
-            publish_results.append({"post_id": post_id, "status": "success"})
         except Exception as e:
             logger.error(f"Failed to publish post_id={post_id}: {e}")
-            publish_results.append({"post_id": post_id, "status": "failed", "error": str(e)})
 
     try:
         cleanup_result = delete_old_posts_history(token)
         logger.info(f"Deleted old post history -> {cleanup_result}")
     except Exception as e:
         logger.error(f"Failed to delete old post history: {e}")
-        cleanup_result = {"error": str(e)}
 
-    return {
-        "statusCode": 200,
-        "body": json.dumps({
-            "date_checked": today,
-            "published": publish_results,
-            "cleanup": cleanup_result
-        })
-    }
 
 if __name__ == "__main__":
-    result = lambda_handler({}, {})
-    print(result)
+    run()
