@@ -1,0 +1,13 @@
+services:
+  linktopus-publisher:
+    build: .
+    container_name: linktopus_publisher
+    environment:
+      - API_EMAIL=${API_EMAIL}
+      - API_PASSWORD=${API_PASSWORD}
+    volumes:
+      - publisher_data:/app
+    restart: unless-stopped
+
+volumes:
+  publisher_data:

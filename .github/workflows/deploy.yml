@@ -3,7 +3,7 @@ name: Deploy Linktopus Publisher
 on:
   push:
     branches: [main]
-  workflow_dispatch:  # lets you manually trigger a deploy from the Actions tab
+  workflow_dispatch:
 
 jobs:
   deploy:
@@ -21,22 +21,12 @@ jobs:
           key: ${{ secrets.EC2_SSH_KEY }}
           script: |
             set -e
-
             cd /home/ubuntu/linktopus-post-publisher
-
-            echo "Pulling latest code..."
             git pull origin main
-
-            echo "Writing .env file..."
             echo "API_EMAIL=${{ secrets.API_EMAIL }}" > .env
             echo "API_PASSWORD=${{ secrets.API_PASSWORD }}" >> .env
-
-            echo "Rebuilding and restarting container..."
             docker compose down
             docker compose up -d --build
-
-            echo "Cleaning up old images..."
             docker image prune -f
-
             echo "Deploy complete. Current status:"
             docker ps --filter "name=linktopus_publisher"
