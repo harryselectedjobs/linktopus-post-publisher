@@ -165,3 +165,7 @@ def lambda_handler(event, context):
             "cleanup": cleanup_result
         })
     }
+
+if __name__ == "__main__":
+    result = lambda_handler({}, {})
+    print(result)
