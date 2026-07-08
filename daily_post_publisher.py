@@ -6,6 +6,11 @@ import json
 import os
 from datetime import datetime
 from zoneinfo import ZoneInfo
+from pathlib import Path
+from dotenv import load_dotenv
+
+# Load .env from the same folder as this script
+load_dotenv(dotenv_path=Path(__file__).parent / ".env")
 
 logging.basicConfig(
     level=logging.INFO,
@@ -20,7 +25,7 @@ GET_POSTS_URL = f"{BASE_URL}/share-post/posts"
 PUBLISH_URL = f"{BASE_URL}/share-post/publish"
 DELETE_HISTORY_URL = f"{BASE_URL}/share-post/posts/history"
 
-TOKEN_FILE = "/app/.token_cache.json"
+TOKEN_FILE = Path(__file__).parent / ".token_cache.json"
 
 EMAIL = os.environ.get("API_EMAIL")
 PASSWORD = os.environ.get("API_PASSWORD")
@@ -32,7 +37,7 @@ def save_tokens(access_token: str, refresh_token: str):
 
 
 def load_tokens():
-    if not os.path.exists(TOKEN_FILE):
+    if not TOKEN_FILE.exists():
         return None
     with open(TOKEN_FILE, "r") as f:
         return json.load(f)

@@ -1,2 +1,4 @@
 requests==2.34.1
 boto==1.43.42
+tzdata==2026.2
+python-dotenv==1.2.2
