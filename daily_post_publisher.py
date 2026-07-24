@@ -18,11 +18,12 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
-BASE_URL = "http://3.110.136.237:8000"
+BASE_URL = "https://linktopus-api.selected.jobs"
 LOGIN_URL = f"{BASE_URL}/auth/login"
 REFRESH_URL = f"{BASE_URL}/auth/refresh"
 GET_POSTS_URL = f"{BASE_URL}/share-post/posts"
 PUBLISH_URL = f"{BASE_URL}/share-post/publish"
+PUBLISH_PAGE_URL = f"{BASE_URL}/share-post/page"
 DELETE_HISTORY_URL = f"{BASE_URL}/share-post/posts/history"
 
 TOKEN_FILE = Path(__file__).parent / ".token_cache.json"
@@ -102,7 +103,8 @@ def is_pending(post: dict) -> bool:
     return status not in ("PUBLISHED", "POSTED", "SUCCESS")
 
 
-def publish_post(post: dict, token: str):
+def publish_account_post(post: dict, token: str):
+    """Publish a post for accountType == 'Account'"""
     payload = {"post_text": post["post_text"]}
     resp = requests.post(
         PUBLISH_URL, json=payload,
@@ -111,6 +113,30 @@ def publish_post(post: dict, token: str):
     )
     resp.raise_for_status()
     return resp.json()
+
+
+def publish_page_post(post: dict, token: str):
+    """Publish a post for accountType == 'Page'"""
+    payload = {"text": post["post_text"]}
+    resp = requests.post(
+        PUBLISH_PAGE_URL, json=payload,
+        headers={"Authorization": f"Bearer {token}"},
+        timeout=30
+    )
+    resp.raise_for_status()
+    return resp.json() if resp.text else {"status": "published"}
+
+
+def publish_post(post: dict, token: str):
+    """Route to the correct publish endpoint based on accountType."""
+    account_type = post.get("accountType")
+
+    if account_type == "Page":
+        return publish_page_post(post, token)
+    elif account_type == "Account":
+        return publish_account_post(post, token)
+    else:
+        raise ValueError(f"Unknown accountType '{account_type}' for post_id={post.get('post_id')}")
 
 
 def delete_old_posts_history(token: str):
@@ -141,7 +167,7 @@ def run():
         post_id = post.get("post_id")
         try:
             result = publish_post(post, token)
-            logger.info(f"Published post_id={post_id} -> {result}")
+            logger.info(f"Published post_id={post_id} (accountType={post.get('accountType')}) -> {result}")
         except Exception as e:
             logger.error(f"Failed to publish post_id={post_id}: {e}")
 
